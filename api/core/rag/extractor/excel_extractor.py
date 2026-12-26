@@ -64,7 +64,11 @@ class ExcelExtractor(BaseExtractor):
 
     @override
     def extract(self) -> list[Document]:
-        """Load from Excel file in xls or xlsx format using Pandas and openpyxl."""
+        """Read an XLS or XLSX workbook and return documents for nonempty rows.
+
+        Preserve the column types inferred by pandas when formatting XLS cells.
+        Unsupported extensions raise ValueError; workbook read errors propagate.
+        """
         documents = []
         file_extension = os.path.splitext(self._file_path)[-1].lower()
 
@@ -131,14 +135,14 @@ class ExcelExtractor(BaseExtractor):
                 df = excel_file.parse(sheet_name=excel_sheet_name)
                 df.dropna(how="all", inplace=True)
 
-                for _, series_row in df.iterrows():
+                for row_values in df.itertuples(index=False, name=None):
                     page_content = []
-                    for k, v in series_row.items():
-                        if pd.notna(v):
+                    for column, cell_value in zip(df.columns, row_values, strict=True):
+                        if pd.notna(cell_value):
                             # Escape embedded double quotes like the .xlsx branch
                             # does, so quoted cell values do not corrupt the row.
-                            value = str(v).replace('"', '\\"')
-                            page_content.append(f'"{k}":"{value}"')
+                            value = str(cell_value).replace('"', '\\"')
+                            page_content.append(f'"{column}":"{value}"')
                     documents.append(
                         Document(page_content=";".join(page_content), metadata={"source": self._file_path})
                     )

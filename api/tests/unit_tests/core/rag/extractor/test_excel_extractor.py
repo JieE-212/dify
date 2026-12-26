@@ -281,6 +281,22 @@ class TestExcelExtractor:
         assert docs[0].page_content == '"A":"x";"B":"1.0"'
         assert docs[0].metadata == {"source": "/tmp/sample.xls"}
 
+    def test_extract_xls_preserves_integer_ids_alongside_decimal_values(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        class FakeExcelFile:
+            sheet_names = ["Sheet1"]
+
+            def parse(self, sheet_name: str) -> pd.DataFrame:
+                return pd.DataFrame({"item id": [12345, 23456], "price": [2.5, None]})
+
+        monkeypatch.setattr(pd, "ExcelFile", lambda path, engine=None: FakeExcelFile())
+
+        documents = ExcelExtractor("/tmp/items.xls").extract()
+
+        assert [document.page_content for document in documents] == [
+            '"item id":"12345";"price":"2.5"',
+            '"item id":"23456"',
+        ]
+
     def test_extract_xls_escapes_double_quotes_like_xlsx(self, monkeypatch: pytest.MonkeyPatch) -> None:
         class FakeExcelFile:
             sheet_names = ["Sheet1"]
